@@ -55,3 +55,9 @@ export async function getMyEvents(): Promise<EventRow[]> {
   if (error) throw new Error(error.message);
   return (data as EventRow[]) || [];
 }
+
+export async function deleteEvent(eventId: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.from("events").delete().eq("id", eventId);
+  if (error) throw new Error(error.message);
+}

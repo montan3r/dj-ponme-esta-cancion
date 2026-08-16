@@ -84,6 +84,32 @@ export function PartyClient({ event }: { event: EventRow }) {
     }
   }
 
+  // Canción escrita a mano por el usuario porque no aparecía en el
+  // buscador (remix, versión rara, nombre distinto...). Se le da un
+  // identificador siempre único, así que nunca colisiona con una
+  // petición existente: siempre crea una nueva.
+  async function handleManualRequest(title: string, artist: string) {
+    const song: SongResult = {
+      externalId: `manual:${crypto.randomUUID()}`,
+      title,
+      artist: artist || "Artista no especificado",
+      artworkUrl: null,
+    };
+
+    setSupportingId(song.externalId);
+    try {
+      const anonId = getAnonymousId();
+      const result = await createOrSupportRequest(event.id, song, anonId);
+      markVoted(result.requestId);
+      setVotedIds((prev) => new Set(prev).add(result.requestId));
+      setToast("🎤 ¡Canción pedida!");
+    } catch {
+      setToast("No se pudo pedir la canción. Inténtalo de nuevo.");
+    } finally {
+      setSupportingId(null);
+    }
+  }
+
   return (
     <main className="min-h-dvh bg-zinc-950 pb-10">
       <ConnectionBanner state={connectionState} />
@@ -99,7 +125,11 @@ export function PartyClient({ event }: { event: EventRow }) {
         <p className="text-zinc-300 font-semibold mb-3 px-1">
           ¿Qué canción quieres escuchar?
         </p>
-        <SongSearch onPick={handlePick} existingSongIds={existingSongIds} />
+        <SongSearch
+          onPick={handlePick}
+          onManualRequest={handleManualRequest}
+          existingSongIds={existingSongIds}
+        />
       </section>
 
       <section className="px-5 mt-8">

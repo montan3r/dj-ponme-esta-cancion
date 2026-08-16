@@ -10,7 +10,7 @@ import { DjRequestCard } from "@/components/dj/DjRequestCard";
 import { SearchSongModal } from "@/components/dj/SearchSongModal";
 import { ConnectionBanner } from "@/components/shared/ConnectionBanner";
 import { SongArtwork } from "@/components/shared/SongArtwork";
-import { getEventByCode } from "@/lib/supabase/events";
+import { getEventByCode, deleteEvent } from "@/lib/supabase/events";
 import {
   getHistoryRequests,
   markRequestPlayed,
@@ -34,6 +34,9 @@ function DjPartyContent() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [searchRequest, setSearchRequest] = useState<RequestRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const { requests, loading, connectionState } = useRealtimeRequests(
     event?.id ?? null
@@ -81,6 +84,21 @@ function DjPartyContent() {
     }
   }
 
+  async function handleDeleteEvent() {
+    if (!event) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteEvent(event.id);
+      router.replace("/dj");
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : "No se pudo borrar la fiesta"
+      );
+      setDeleting(false);
+    }
+  }
+
   if (notOwner) {
     return (
       <main className="min-h-dvh bg-zinc-950 flex flex-col items-center justify-center px-6 text-center">
@@ -119,7 +137,15 @@ function DjPartyContent() {
       </header>
 
       <h1 className="text-xl font-extrabold text-white mb-1">{event.name}</h1>
-      <p className="text-zinc-500 text-sm mb-6">Código: {event.code}</p>
+      <div className="flex items-center justify-between mb-6">
+        <p className="text-zinc-500 text-sm">Código: {event.code}</p>
+        <button
+          onClick={() => setShowDeleteConfirm(true)}
+          className="text-red-400 text-xs font-bold"
+        >
+          🗑️ Borrar fiesta
+        </button>
+      </div>
 
       <div className="flex gap-2 mb-5 bg-zinc-900 p-1 rounded-2xl">
         <button
@@ -204,6 +230,47 @@ function DjPartyContent() {
           request={searchRequest}
           onClose={() => setSearchRequest(null)}
         />
+      )}
+
+      {showDeleteConfirm && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-4"
+          onClick={() => !deleting && setShowDeleteConfirm(false)}
+        >
+          <div
+            className="bg-zinc-900 rounded-3xl p-6 w-full max-w-sm border border-zinc-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-red-400 font-bold text-center mb-2">
+              🗑️ Borrar &quot;{event.name}&quot;
+            </p>
+            <p className="text-zinc-400 text-sm text-center mb-6">
+              Esta acción es irreversible. Se borrarán también todas las
+              peticiones, apoyos e historial de esta fiesta.
+            </p>
+
+            {deleteError && (
+              <p className="text-red-400 text-sm text-center mb-3">
+                {deleteError}
+              </p>
+            )}
+
+            <button
+              onClick={handleDeleteEvent}
+              disabled={deleting}
+              className="w-full rounded-2xl bg-red-600 disabled:opacity-60 text-white font-extrabold text-base py-4 active:scale-95 transition"
+            >
+              {deleting ? "Borrando..." : "Sí, borrar definitivamente"}
+            </button>
+            <button
+              onClick={() => setShowDeleteConfirm(false)}
+              disabled={deleting}
+              className="w-full text-zinc-400 text-sm font-semibold py-3 mt-1"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
       )}
     </main>
   );
